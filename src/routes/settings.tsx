@@ -51,46 +51,69 @@ function SettingsPage() {
   const [pending, setPending] = useState(false)
   const [saved, setSaved] = useState(false)
   const [error, setError] = useState<string | null>(null)
-  const lastSaved = useRef({ value: String(targetReviews), mode })
+  const savedTarget = useRef(targetReviews)
+  // Target typed but not yet saved; flushed on unmount so leaving the page
+  // before the debounce fires doesn't drop it.
+  const unsavedTarget = useRef<number | null>(null)
 
-  // Auto-save: debounced save whenever the settings change, no button needed.
+  async function persist(save: () => Promise<void>, onError?: () => void) {
+    setPending(true)
+    setSaved(false)
+    setError(null)
+    try {
+      await save()
+      setSaved(true)
+      await router.invalidate()
+    } catch (err) {
+      onError?.()
+      setError(err instanceof Error ? err.message : 'Failed to save')
+    } finally {
+      setPending(false)
+    }
+  }
+
+  // Radio choices are discrete, so save immediately instead of debouncing.
+  function handleModeChange(next: SortMode) {
+    const previous = mode
+    setMode(next)
+    void persist(
+      async () => {
+        setMode(await saveSortModeFn({ data: { value: next } }))
+      },
+      () => setMode(previous),
+    )
+  }
+
+  // Debounced auto-save for the number input.
   useEffect(() => {
     const parsed = Number.parseInt(value, 10)
-    if (Number.isNaN(parsed)) return
-
-    const nextValue = String(parsed)
-    if (nextValue === lastSaved.current.value && mode === lastSaved.current.mode) {
+    if (Number.isNaN(parsed) || parsed === savedTarget.current) {
+      unsavedTarget.current = null
       return
     }
 
-    let cancelled = false
-    setSaved(false)
-    const timer = setTimeout(async () => {
-      setPending(true)
-      setError(null)
-      try {
+    unsavedTarget.current = parsed
+    const timer = setTimeout(() => {
+      unsavedTarget.current = null
+      void persist(async () => {
         const clamped = await saveTargetReviewsFn({ data: { value: parsed } })
-        const savedMode = await saveSortModeFn({ data: { value: mode } })
-        if (cancelled) return
-        lastSaved.current = { value: String(clamped), mode: savedMode }
+        savedTarget.current = clamped
         setValue(String(clamped))
-        setMode(savedMode)
-        setSaved(true)
-        await router.invalidate()
-      } catch (err) {
-        if (!cancelled) {
-          setError(err instanceof Error ? err.message : 'Failed to save')
-        }
-      } finally {
-        if (!cancelled) setPending(false)
-      }
+      })
     }, 600)
 
-    return () => {
-      cancelled = true
-      clearTimeout(timer)
-    }
-  }, [value, mode, router])
+    return () => clearTimeout(timer)
+  }, [value])
+
+  useEffect(
+    () => () => {
+      const target = unsavedTarget.current
+      if (target !== null) {
+        void saveTargetReviewsFn({ data: { value: target } }).catch(() => {})
+      }
+    },
+    [],
+  )
 
   return (
     <main>
@@ -123,7 +146,8 @@ function SettingsPage() {
                   name="sort-mode"
                   value={option.value}
                   checked={mode === option.value}
-                  onChange={() => setMode(option.value)}
+                  onChange={() => handleModeChange(option.value)}
+                  autoComplete="off"
                   className="h-4 w-4 shrink-0 accent-ink-fg"
                 />
                 <span>
@@ -152,6 +176,7 @@ function SettingsPage() {
             max={100}
             value={value}
             onChange={(e) => setValue(e.target.value)}
+            autoComplete="off"
             className="min-h-11 w-28 border border-ink-border bg-ink-bg px-3 py-2 text-sm text-ink-fg"
           />
         </div>
