@@ -2,6 +2,11 @@
 
 A self-hosted reader for long Letterboxd reviews, made for e-ink screens. Add a film, the app scrapes its reviews in the background, and you read them on a grayscale, paper-like page on an Onyx Boox or any e-reader with a browser.
 
+<p>
+  <img src="assets/films.png" width="49%" alt="Film list with the inbox and already-read films">
+  <img src="assets/reader.png" width="49%" alt="Reading view of a film's reviews">
+</p>
+
 ## Features
 
 ### Background scraping
