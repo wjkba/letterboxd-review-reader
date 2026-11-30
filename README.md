@@ -112,3 +112,7 @@ Issues and pull requests are welcome!
 - [TanStack Router](https://tanstack.com/router) (file-based routing in `src/routes`)
 - [Nitro deploy docs](https://v3.nitro.build/deploy)
 - [Drizzle ORM](https://orm.drizzle.team)
+
+## License
+
+[AGPL-3.0](LICENSE). If you run a modified version as a network service, you must make your source available to its users.
